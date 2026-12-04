@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 風格畫室 Style Studio — 免費照片風格轉換</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #0f1117;
+      color: #f3f4f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+    .style-card.active {
+      border-color: #818cf8;
+      background: rgba(99, 102, 241, 0.16);
+      box-shadow: 0 0 0 1px #818cf8;
+    }
+    /* Before / After 對比滑桿 */
+    .compare-container {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+    .compare-before {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      clip-path: inset(0 50% 0 0);
+    }
+    .compare-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(0,0,0,0.6);
+      cursor: ew-resize;
+      transform: translateX(-50%);
+    }
+    .compare-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      background: #ffffff;
+      color: #111827;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header class="border-b border-gray-800 bg-gray-950/70 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-amber-400 flex items-center justify-center font-bold text-gray-950">
+          AI
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">AI 風格畫室 Style Studio</h1>
+          <p class="text-xs text-gray-400">Powered by Cloudflare Workers AI · 免費免金鑰</p>
+        </div>
+      </div>
+      <span class="text-xs px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+        線上免費運行中
+      </span>
+    </div>
+  </header>
+
+  <!-- 主要工作區 -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-8 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+    <!-- 左側控制面板 -->
+    <section class="lg:col-span-5 space-y-6">
+
+      <!-- 1. 上傳照片 -->
+      <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-5">
+        <h2 class="text-sm font-semibold text-gray-200 mb-3">1. 上傳照片</h2>
+        <label id="dropZone" class="flex flex-col items-center justify-center border-2 border-dashed border-gray-700 hover:border-indigo-400 rounded-xl p-6 cursor-pointer transition bg-gray-950/50">
+          <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+          <svg class="w-8 h-8 text-indigo-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span id="uploadLabel" class="text-sm text-gray-300 font-medium">點擊或拖放照片到這裡</span>
+          <span class="text-xs text-gray-500 mt-1">支援 JPG / PNG / WebP，自動最佳化尺寸</span>
+        </label>
+      </div>
+
+      <!-- 2. 選擇畫風 -->
+      <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-5">
+        <h2 class="text-sm font-semibold text-gray-200 mb-3">2. 選擇藝術風格</h2>
+        <div id="styleGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
+          <button type="button" data-style="shinkai" class="style-card active text-left p-3 rounded-xl border border-gray-800 bg-gray-950/50 hover:border-gray-600 transition">
+            <div class="text-sm font-semibold">☁️ 新海誠風</div>
+            <div class="text-xs text-gray-400 mt-0.5">唯美光影與動畫天空</div>
+          </button>
+          <button type="button" data-style="ink" class="style-card text-left p-3 rounded-xl border border-gray-800 bg-gray-950/50 hover:border-gray-600 transition">
+            <div class="text-sm font-semibold">🖌️ 水墨畫風</div>
+            <div class="text-xs text-gray-400 mt-0.5">東方宣紙留白意境</div>
+          </button>
+          <button type="button" data-style="chibi" class="style-card text-left p-3 rounded-xl border border-gray-800 bg-gray-950/50 hover:border-gray-600 transition">
+            <div class="text-sm font-semibold">🧸 Q版卡通風</div>
+            <div class="text-xs text-gray-400 mt-0.5">可愛 3D 黏土質感</div>
+          </button>
+          <button type="button" data-style="ghibli" class="style-card text-left p-3 rounded-xl border border-gray-800 bg-gray-950/50 hover:border-gray-600 transition">
+            <div class="text-sm font-semibold">🌿 吉卜力風</div>
+            <div class="text-xs text-gray-400 mt-0.5">治癒系手繪水彩</div>
+          </button>
+          <button type="button" data-style="cyberpunk" class="style-card text-left p-3 rounded-xl border border-gray-800 bg-gray-950/50 hover:border-gray-600 transition">
+            <div class="text-sm font-semibold">🌆 賽博龐克</div>
+            <div class="text-xs text-gray-400 mt-0.5">未來霓虹科幻夜色</div>
+          </button>
+          <button type="button" data-style="vangogh" class="style-card text-left p-3 rounded-xl border border-gray-800 bg-gray-950/50 hover:border-gray-600 transition">
+            <div class="text-sm font-semibold">🎨 梵谷油畫</div>
+            <div class="text-xs text-gray-400 mt-0.5">厚塗旋轉星夜筆觸</div>
+          </button>
+          <button type="button" data-style="custom" class="style-card col-span-2 text-left p-3 rounded-xl border border-gray-800 bg-gray-950/50 hover:border-gray-600 transition">
+            <div class="text-sm font-semibold">✨ 自訂風格</div>
+            <div class="text-xs text-gray-400 mt-0.5">自行輸入英文提示詞（如 pixel art, sketch）</div>
+          </button>
+        </div>
+
+        <!-- 補充 / 自訂提示詞 -->
+        <div class="mt-4">
+          <label class="block text-xs text-gray-400 mb-1.5">額外描述 / 自訂風格（建議使用英文效果最佳）</label>
+          <input id="customPrompt" type="text" placeholder="例如：sunset lighting, cherry blossoms, cyberpunk rain..."
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-gray-950 border border-gray-800 focus:border-indigo-500 focus:outline-none text-gray-100 placeholder-gray-600" />
+        </div>
+      </div>
+
+      <!-- 3. 轉換強度 -->
+      <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-semibold text-gray-200">3. 風格轉換強度</h2>
+          <span id="strengthValue" class="text-xs font-mono text-indigo-400">0.55（均衡）</span>
+        </div>
+        <input id="strengthRange" type="range" min="0.30" max="0.80" step="0.05" value="0.55"
+          class="w-full accent-indigo-500 cursor-pointer" />
+        <div class="flex justify-between text-[11px] text-gray-500 mt-1">
+          <span>保留原貌 (0.30)</span>
+          <span>均衡 (0.55)</span>
+          <span>大幅重繪 (0.80)</span>
+        </div>
+      </div>
+
+      <!-- 執行按鈕 -->
+      <button id="transformBtn" disabled
+        class="w-full py-3.5 rounded-xl font-semibold text-sm bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed transition shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2">
+        <span id="btnText">請先上傳照片</span>
+      </button>
+
+      <!-- 錯誤訊息框 -->
+      <div id="errorBox" class="hidden p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs leading-relaxed"></div>
+    </section>
+
+    <!-- 右側預覽與對比區 -->
+    <section class="lg:col-span-7 flex flex-col">
+      <div class="bg-gray-900/80 border border-gray-800 rounded-2xl p-5 flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-semibold text-gray-200">預覽與前後對比</h2>
+          <a id="downloadBtn" href="#" download="style-studio-result.png"
+            class="hidden px-3.5 py-1.5 rounded-lg text-xs font-medium bg-amber-400 text-gray-950 hover:bg-amber-300 transition">
+            下載成品 PNG
+          </a>
+        </div>
+
+        <!-- 畫布區域 -->
+        <div class="relative flex-1 min-h-[380px] rounded-xl bg-gray-950 border border-gray-800 flex items-center justify-center overflow-hidden">
+
+          <!-- 初始空白狀態 -->
+          <div id="emptyState" class="text-center p-8 text-gray-500">
+            <p class="text-sm">上傳照片並選擇畫風後</p>
+            <p class="text-xs mt-1">轉換成品與拖曳對比滑桿將會顯示在這裡</p>
+          </div>
+
+          <!-- 僅原圖預覽 -->
+          <img id="originalPreview" class="hidden max-h-[520px] w-auto object-contain rounded-lg" alt="原圖預覽" />
+
+          <!-- 前後對比滑桿視窗 -->
+          <div id="compareBox" class="hidden compare-container max-h-[520px] rounded-lg">
+            <img id="afterImg" class="block max-h-[520px] w-auto object-contain" alt="轉換後圖片" />
+            <div id="beforeWrap" class="compare-before">
+              <img id="beforeImg" class="block max-h-[520px] w-auto object-contain" alt="原圖" />
+            </div>
+            <div id="compareHandle" class="compare-handle">
+              <div class="compare-knob">↔</div>
+            </div>
+            <span class="absolute top-3 left-3 text-[11px] px-2 py-0.5 rounded bg-black/60 text-white">原圖</span>
+            <span class="absolute top-3 right-3 text-[11px] px-2 py-0.5 rounded bg-indigo-600/80 text-white">AI 風格</span>
+          </div>
+
+          <!-- 載入遮罩 -->
+          <div id="loadingOverlay" class="hidden absolute inset-0 bg-gray-950/80 backdrop-blur-sm flex flex-col items-center justify-center z-10">
+            <div class="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+            <p class="text-sm font-medium text-indigo-300">AI 正在繪製中，約需 5–12 秒...</p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-gray-800/80 py-4 text-center text-xs text-gray-500">
+    照片僅用於即時 AI 風格轉換，不會儲存在伺服器中。
+  </footer>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const dropZone = document.getElementById("dropZone");
+    const uploadLabel = document.getElementById("uploadLabel");
+    const styleGrid = document.getElementById("styleGrid");
+    const customPrompt = document.getElementById("customPrompt");
+    const strengthRange = document.getElementById("strengthRange");
+    const strengthValue = document.getElementById("strengthValue");
+    const transformBtn = document.getElementById("transformBtn");
+    const btnText = document.getElementById("btnText");
+    const errorBox = document.getElementById("errorBox");
+
+    const emptyState = document.getElementById("emptyState");
+    const originalPreview = document.getElementById("originalPreview");
+    const compareBox = document.getElementById("compareBox");
+    const beforeImg = document.getElementById("beforeImg");
+    const afterImg = document.getElementById("afterImg");
+    const beforeWrap = document.getElementById("beforeWrap");
+    const compareHandle = document.getElementById("compareHandle");
+    const loadingOverlay = document.getElementById("loadingOverlay");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    let selectedStyle = "shinkai";
+    let resizedBlob = null;
+    let originalDataUrl = null;
+    let currentResultUrl = null;
+
+    // 風格切換
+    styleGrid.addEventListener("click", (e) => {
+      const card = e.target.closest(".style-card");
+      if (!card) return;
+      document.querySelectorAll(".style-card").forEach((el) => el.classList.remove("active"));
+      card.classList.add("active");
+      selectedStyle = card.dataset.style;
+    });
+
+    // 強度顯示更新
+    strengthRange.addEventListener("input", () => {
+      const val = parseFloat(strengthRange.value);
+      let label = "均衡";
+      if (val <= 0.4) label = "輕微保留原貌";
+      else if (val >= 0.7) label = "強烈藝術重繪";
+      strengthValue.textContent = `${val.toFixed(2)}（${label}）`;
+    });
+
+    // 將上傳圖片縮放至最長邊 512px（8 的倍數），確保 Workers AI 穩定且快速
+    function resizeImageToBlob(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 512;
+            let w = img.width;
+            let h = img.height;
+            if (w > h) {
+              if (w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            } else {
+              if (h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            // Stable Diffusion 建議長寬為 8 的倍數
+            w = Math.max(64, Math.floor(w / 8) * 8);
+            h = Math.max(64, Math.floor(h / 8) * 8);
+
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const dataUrl = canvas.toDataURL("image/png");
+            canvas.toBlob((blob) => {
+              if (blob) resolve({ blob, dataUrl, w, h });
+              else reject(new Error("圖片壓縮失敗"));
+            }, "image/png");
+          };
+          img.onerror = () => reject(new Error("無法讀取此圖片檔案"));
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        showError("請上傳有效的圖片檔案（JPG / PNG / WebP）。");
+        return;
+      }
+      hideError();
+      try {
+        const { blob, dataUrl, w, h } = await resizeImageToBlob(file);
+        resizedBlob = blob;
+        originalDataUrl = dataUrl;
+        uploadLabel.textContent = `已載入：${file.name} (${w}×${h})`;
+
+        emptyState.classList.add("hidden");
+        compareBox.classList.add("hidden");
+        downloadBtn.classList.add("hidden");
+        originalPreview.src = dataUrl;
+        originalPreview.classList.remove("hidden");
+
+        transformBtn.disabled = false;
+        btnText.textContent = "開始風格轉換";
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("border-indigo-400"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("border-indigo-400"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-indigo-400");
+      handleFile(e.dataTransfer.files[0]);
+    });
+
+    // 呼叫後端 /api/transform
+    transformBtn.addEventListener("click", async () => {
+      if (!resizedBlob) return;
+      hideError();
+      transformBtn.disabled = true;
+      btnText.textContent = "轉換中...";
+      loadingOverlay.classList.remove("hidden");
+
+      try {
+        const formData = new FormData();
+        formData.append("image", resizedBlob, "input.png");
+        formData.append("style", selectedStyle);
+        formData.append("customPrompt", customPrompt.value);
+        formData.append("strength", strengthRange.value);
+
+        const res = await fetch("/api/transform", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!res.ok) {
+          let errMsg = `伺服器錯誤 (${res.status})`;
+          try {
+            const errJson = await res.json();
+            if (errJson.error) errMsg = errJson.error;
+          } catch (_) {}
+          throw new Error(errMsg);
+        }
+
+        const resultBlob = await res.blob();
+        if (currentResultUrl) URL.revokeObjectURL(currentResultUrl);
+        currentResultUrl = URL.createObjectURL(resultBlob);
+
+        beforeImg.src = originalDataUrl;
+        afterImg.src = currentResultUrl;
+        originalPreview.classList.add("hidden");
+        compareBox.classList.remove("hidden");
+        setSliderPosition(50);
+
+        downloadBtn.href = currentResultUrl;
+        downloadBtn.download = `style-${selectedStyle}-${Date.now()}.png`;
+        downloadBtn.classList.remove("hidden");
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        loadingOverlay.classList.add("hidden");
+        transformBtn.disabled = false;
+        btnText.textContent = "重新風格轉換";
+      }
+    });
+
+    // Before / After 滑桿控制
+    let isDragging = false;
+    function setSliderPosition(percent) {
+      const clamped = Math.max(0, Math.min(100, percent));
+      beforeWrap.style.clipPath = `inset(0 ${100 - clamped}% 0 0)`;
+      compareHandle.style.left = `${clamped}%`;
+    }
+    function updateFromClientX(clientX) {
+      const rect = compareBox.getBoundingClientRect();
+      const percent = ((clientX - rect.left) / rect.width) * 100;
+      setSliderPosition(percent);
+    }
+    compareBox.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      compareBox.setPointerCapture(e.pointerId);
+      updateFromClientX(e.clientX);
+    });
+    compareBox.addEventListener("pointermove", (e) => {
+      if (isDragging) updateFromClientX(e.clientX);
+    });
+    compareBox.addEventListener("pointerup", () => { isDragging = false; });
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.remove("hidden");
+    }
+    function hideError() {
+      errorBox.classList.add("hidden");
+    }
+  </script>
+</body>
+</html>
